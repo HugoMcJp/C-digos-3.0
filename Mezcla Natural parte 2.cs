@@ -3,6 +3,7 @@ using System.IO;
 
 class Program
 {
+    // Función auxiliar que extrae la fecha normalizada (YYYYMMDD) antes de la coma y la convierte a entero
     static int ObtenerFecha(string linea)
     {
         return int.Parse(linea.Split(',')[0]);
@@ -10,10 +11,12 @@ class Program
 
     static void Main()
     {
+        // 1. Definición de rutas para el archivo principal de bitácora y los dos archivos auxiliares
         string archivoPrincipal = "bitacora.csv";
         string aux1 = "aux1.csv";
         string aux2 = "aux2.csv";
 
+        // 2. Creación de registros de prueba con formato YYYYMMDD,Evento (contiene 3 corridas naturales)
         string[] registrosIniciales = {
             "20260310,Inicio de servidor",
             "20260312,Conexion de usuario admin",
@@ -25,8 +28,10 @@ class Program
             "20260318,Cierre de sesion"
         };
 
+        // Escribe los registros iniciales en el archivo físico en disco
         File.WriteAllLines(archivoPrincipal, registrosIniciales);
 
+        // 3. Despliegue de la bitácora desordenada antes de iniciar el proceso
         Console.WriteLine("--- BITACORA ORIGINAL (YYYYMMDD, Evento) ---");
         foreach (string linea in File.ReadAllLines(archivoPrincipal))
             Console.WriteLine(linea);
@@ -34,9 +39,12 @@ class Program
         int pasadas = 0;
         bool ordenado = false;
 
+        // 4. Ciclo principal: repite distribución y fusión hasta consolidar una sola corrida ascendente
         while (!ordenado)
         {
-            int corridas = 1;
+            int corridas = 1; // Contador de segmentos cronológicos detectados en la pasada
+
+            // 5. FASE DE DISTRIBUCIÓN: separa las corridas naturales alternándolas entre aux1 y aux2
             using (StreamReader sr = new StreamReader(archivoPrincipal))
             using (StreamWriter sw1 = new StreamWriter(aux1))
             using (StreamWriter sw2 = new StreamWriter(aux2))
@@ -49,6 +57,8 @@ class Program
                 while ((linea = sr.ReadLine()) != null)
                 {
                     int actual = ObtenerFecha(linea);
+
+                    // Si la fecha actual es menor a la anterior, se rompe el orden y cambia de archivo auxiliar
                     if (actual < anterior)
                     {
                         haciaAux1 = !haciaAux1;
@@ -62,16 +72,19 @@ class Program
                 }
             }
 
+            // Reporta cuántas secuencias ascendentes naturales encontró en esta revisión
             Console.WriteLine($"\nCorridas detectadas en pasada {pasadas + 1}: {corridas}");
 
+            // 6. Condición de paro: si solo hay 1 corrida, toda la bitácora ya quedó ordenada
             if (corridas == 1)
             {
                 ordenado = true;
                 break;
             }
 
-            pasadas++;
+            pasadas++; // Incrementa el contador de pasadas de fusión
 
+            // 7. FASE DE MEZCLA: fusiona pares de corridas de aux1 y aux2 hacia el archivo principal
             using (StreamReader sr1 = new StreamReader(aux1))
             using (StreamReader sr2 = new StreamReader(aux2))
             using (StreamWriter sw = new StreamWriter(archivoPrincipal))
@@ -84,6 +97,7 @@ class Program
                     bool finCorrida1 = (l1 == null);
                     bool finCorrida2 = (l2 == null);
 
+                    // Intercala registros cronológicamente mientras ninguna de las dos corridas activas termine
                     while (!finCorrida1 && !finCorrida2)
                     {
                         int f1 = ObtenerFecha(l1);
@@ -93,6 +107,7 @@ class Program
                         {
                             sw.WriteLine(l1);
                             l1 = sr1.ReadLine();
+                            // Si se termina el archivo o la siguiente fecha retrocede, terminó la corrida en aux1
                             if (l1 == null || ObtenerFecha(l1) < f1)
                                 finCorrida1 = true;
                         }
@@ -100,11 +115,13 @@ class Program
                         {
                             sw.WriteLine(l2);
                             l2 = sr2.ReadLine();
+                            // Si se termina el archivo o la siguiente fecha retrocede, terminó la corrida en aux2
                             if (l2 == null || ObtenerFecha(l2) < f2)
                                 finCorrida2 = true;
                         }
                     }
 
+                    // Vacia los registros restantes de la corrida activa en aux1 si aux2 terminó primero
                     while (!finCorrida1)
                     {
                         int f1 = ObtenerFecha(l1);
@@ -114,6 +131,7 @@ class Program
                             finCorrida1 = true;
                     }
 
+                    // Vacia los registros restantes de la corrida activa en aux2 si aux1 terminó primero
                     while (!finCorrida2)
                     {
                         int f2 = ObtenerFecha(l2);
@@ -126,10 +144,6 @@ class Program
             }
         }
 
+        // 8. Despliegue de la bitácora ordenada cronológicamente y reporte total de pasadas
         Console.WriteLine("\n--- BITACORA ORDENADA POR FECHA ---");
-        foreach (string linea in File.ReadAllLines(archivoPrincipal))
-            Console.WriteLine(linea);
-
-        Console.WriteLine($"\nTotal de pasadas de fusion realizadas: {pasadas}");
-    }
-}
+        foreach (string linea in File.ReadAllLines(archivo
